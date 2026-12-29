@@ -14,11 +14,13 @@ export default function Client({ initial }: { initial?: Role }) {
         },
       }),
   );
+  const [ready, setReady] = useState(false);
   const [role, setRole] = useState(initial),
     [message, setMessage] = useState(""),
     [busy, setBusy] = useState(false),
     [account, setAccount] = useState<Role>("admin");
   useEffect(() => {
+    setReady(true);
     function expire() {
       setRole(undefined);
       client.clear();
@@ -53,6 +55,7 @@ export default function Client({ initial }: { initial?: Role }) {
         className="loginpage min-h-screen place-items-center p-5"
       >
         <form
+          method="post"
           className="panel login"
           onSubmit={(e) => {
             e.preventDefault();
@@ -86,7 +89,7 @@ export default function Client({ initial }: { initial?: Role }) {
             Demo password · <code>{account}-demo</code>
           </p>
           {message && <p role="alert">{message}</p>}
-          <button className="solid" disabled={busy}>
+          <button className="solid" disabled={!ready || busy}>
             Sign in
           </button>
         </form>

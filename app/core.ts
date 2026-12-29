@@ -33,7 +33,7 @@ export type Change = {
   lng?: number;
 };
 export function accept(last: Map<string, number>, e: Change) {
-  // Each poll can repeat the last event for each entity. Only process newer sequences for that entity.
+  // Each snapshot can repeat the last event for each entity. Only process newer sequences for that entity.
   if (e.seq <= (last.get(e.entityId) ?? -1)) return false;
   last.set(e.entityId, e.seq);
   return true;

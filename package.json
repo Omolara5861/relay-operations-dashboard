@@ -2,9 +2,9 @@
   "name": "dispatch",
   "private": true,
   "scripts": {
-    "dev": "next dev --webpack",
+    "dev": "node server.cjs --dev",
     "build": "next build --webpack",
-    "start": "next start",
+    "start": "node server.cjs",
     "test": "vitest run tests/core.test.ts",
     "e2e": "playwright test",
     "typecheck": "tsc --noEmit"
@@ -24,6 +24,7 @@
     "server-only": "^0.0.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "ws": "^8.23.4"
   }
 }

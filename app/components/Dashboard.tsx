@@ -84,7 +84,11 @@ export function Dashboard({
                   ? "Disconnected"
                   : live.feed.isPending
                     ? "Connecting"
-                    : "Live demo"}
+                    : live.mode === "Polling"
+                      ? "Polling"
+                      : live.mode === "Connecting"
+                        ? "Connecting"
+                        : "Live demo"}
             </span>
             <button className="outline" onClick={live.toggle}>
               {live.paused ? "Reconnect" : "Pause live feed"}

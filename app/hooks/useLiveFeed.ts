@@ -1,61 +1,124 @@
-import { useRef, useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { accept, type Change, type Provider } from "../core";
 import { api } from "../lib/requests";
+
+type Snapshot = { providers: Provider[]; events: Change[]; epoch: number };
+type Mode = "Connecting" | "WebSocket" | "Polling" | "Disconnected";
+
 export function useLiveFeed() {
   const client = useQueryClient();
   const [paused, pause] = useState(false),
     [now, clock] = useState(0),
     [selected, choose] = useState("P1");
-  const last = useRef(new Map<string, number>()),
-    epoch = useRef(0),
-    sync = useRef(true);
-  const feed = useQuery({
-    queryKey: ["providers"],
-    enabled: !paused,
-    refetchInterval: 4000,
-    networkMode: "always",
-    queryFn: async () => {
-      try {
-        const snapshot = await api<{
-          providers: Provider[];
-          events: Change[];
-          epoch: number;
-        }>("providers");
-        // A server restart resets sequence numbers. Forget the old ones so new events are accepted.
-        if (epoch.current !== snapshot.epoch) {
-          last.current.clear();
-          epoch.current = snapshot.epoch;
-          sync.current = true;
-        }
-        let changed = false;
-        for (const event of snapshot.events)
-          if (accept(last.current, event) && event.entityId.startsWith("SR-"))
-            changed = true;
-        // After a disconnect, refresh requests even if this poll contains no new request events.
-        if (changed || sync.current)
-          await client.invalidateQueries({ queryKey: ["jobs"] });
-        sync.current = false;
-        return snapshot;
-      } catch (e) {
-        sync.current = true;
-        throw e;
-      }
-    },
-  });
+  const [data, setData] = useState<Snapshot>(),
+    [mode, setMode] = useState<Mode>("Connecting"),
+    [retry, restart] = useState(0);
   useEffect(() => {
     clock(Date.now());
     const t = setInterval(() => clock(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+  useEffect(() => {
+    if (paused) return;
+    let stopped = false,
+      socket: WebSocket | undefined,
+      attempt = 0,
+      epoch = 0,
+      streaming = false,
+      polling = false;
+    let watchdog: number, reconnect: number, pollTimer: number;
+    const last = new Map<string, number>();
+    setMode("Connecting");
+    function apply(value: Snapshot, via: Mode, force: boolean) {
+      if (epoch !== value.epoch) {
+        last.clear();
+        epoch = value.epoch;
+        force = true;
+      }
+      for (const event of value.events)
+        if (accept(last, event) && event.entityId.startsWith("SR-"))
+          force = true;
+      setData(value);
+      setMode(via);
+      if (force) void client.invalidateQueries({ queryKey: ["jobs"] });
+    }
+    // Ignore a late HTTP response if the socket recovered while it was in flight.
+    async function poll() {
+      if (stopped || streaming || polling) return;
+      polling = true;
+      try {
+        const value = await api<Snapshot>("providers");
+        if (!stopped && !streaming) apply(value, "Polling", true);
+      } catch {
+        if (!stopped && !streaming) setMode("Disconnected");
+      } finally {
+        polling = false;
+        if (!stopped && !streaming) pollTimer = window.setTimeout(poll, 4000);
+      }
+    }
+    function connect() {
+      if (stopped) return;
+      const ws = (socket = new WebSocket(
+        (location.protocol === "https:" ? "wss://" : "ws://") +
+          location.host +
+          "/live",
+      ));
+      function arm() {
+        clearTimeout(watchdog);
+        watchdog = window.setTimeout(() => ws.close(), 12000);
+      }
+      arm();
+      ws.onmessage = (event) => {
+        if (stopped || ws !== socket) return;
+        try {
+          const value = JSON.parse(event.data);
+          apply(value, "WebSocket", !streaming);
+          streaming = true;
+          attempt = 0;
+          clearTimeout(pollTimer);
+          arm();
+        } catch {
+          ws.close();
+        }
+      };
+      ws.onclose = (event) => {
+        if (stopped || ws !== socket) return;
+        clearTimeout(watchdog);
+        if (event.code === 4401) {
+          window.dispatchEvent(new Event("expired"));
+          return;
+        }
+        streaming = false;
+        clearTimeout(pollTimer);
+        void poll();
+        reconnect = window.setTimeout(
+          connect,
+          Math.min(30000, 1000 * 2 ** attempt++),
+        );
+      };
+    }
+    // Defer connection until after React has completed its development mount checks.
+    reconnect = window.setTimeout(connect, 0);
+    return () => {
+      stopped = true;
+      clearTimeout(reconnect);
+      clearTimeout(watchdog);
+      clearTimeout(pollTimer);
+      socket?.close();
+    };
+  }, [client, paused, retry]);
   return {
-    feed,
+    feed: {
+      data,
+      isError: mode === "Disconnected",
+      isPending: !data,
+      refetch: () => restart((v) => v + 1),
+    },
+    mode,
     paused,
     now,
-    toggle: () => {
-      sync.current = true;
-      pause(!paused);
-    },
+    toggle: () => pause((p) => !p),
     selected,
     choose,
     pause,
