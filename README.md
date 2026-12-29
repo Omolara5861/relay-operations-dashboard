@@ -4,10 +4,10 @@ FE-ASMT-001 · Local evaluation project. All names, accounts and locations are s
 
 ## Run locally
 
-Use Node.js 24 and pnpm 11. From the directory containing package.json run:
+Use Node.js 24 and npm. From the directory containing package.json run:
 
-    pnpm install --frozen-lockfile
-    pnpm dev
+    npm ci
+    npm run dev
 
 Open http://localhost:3000. No environment variables, database or external map keys are needed.
 
@@ -22,13 +22,13 @@ Filter by Pending, open SR-1048 and confirm cancellation. Check the updated tota
 
 Stop the development server first. Run these commands in order:
 
-    pnpm typecheck
-    pnpm test
-    pnpm build
-    pnpm exec playwright install chromium
-    pnpm e2e
+    npm run typecheck
+    npm run test
+    npm run build
+    npx playwright install chromium
+    npm run e2e
 
-On Linux, Playwright may also need system dependencies (pnpm exec playwright install --with-deps chromium). Optionally set CHROMIUM_PATH to an installed Chromium executable. Playwright starts a fresh production server on port 3100. For a manual production run use pnpm start after the build.
+On Linux, Playwright may also need system dependencies (npx playwright install --with-deps chromium). Optionally set CHROMIUM_PATH to an installed Chromium executable. Playwright starts a fresh production server on port 3100. For a manual production run use npm run start after the build.
 
 Vitest covers filtering, pagination, authorisation, status conflicts and event ordering. Playwright exercises the sign-in and cancellation flow, a simulated failed list request and retry, feed controls, sign-out, API permissions and concurrent cancellations.
 
@@ -52,7 +52,9 @@ OpenAI ChatGPT and Codex were used to interpret the requirements, design and gen
 
 ## Optional enhancements
 
-- Each status card shows its share of all requests as a horizontal bar with a text percentage. Table filters leave the global totals unchanged.
+- Each status card shows its share of all requests as a progress ring with a text percentage. Table filters leave the global totals unchanged.
 - Operations Admin can select **Export CSV** to download all matching requests across pages in the active sort order. GET /api/requests/export.csv reads the same filters and sorting as the list, using one current server snapshot. Live changes between loading the table and downloading can change the results. The export includes six table fields with UTC timestamps. Exporting is disabled for empty results. Retry a failed download with the same button.
 - Bulk downloads are restricted to admins in both the UI and the API. A viewer can still inspect individual records. CSV fields are quoted and formula-like prefixes are escaped for spreadsheet use.
-- GitHub Actions runs type checking, Vitest, a production build and Playwright on pushes and pull requests. Commit pnpm-lock.yaml at the repository root alongside package.json. No secrets are required.
+- GitHub Actions runs type checking, Vitest, a production build and Playwright on pushes and pull requests. Commit package-lock.json at the repository root alongside package.json. No secrets are required.
+
+Demo market: New York City. All positions are simulated on an illustrative map. Times use Eastern Time (including daylight saving), with UTC retained for exports. Click a summary card to filter or All requests to clear the status filter.
