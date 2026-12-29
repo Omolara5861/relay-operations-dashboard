@@ -108,3 +108,25 @@ test("CSV export requires an admin session", async ({ request }) => {
   });
   expect((await request.get(url)).status()).toBe(403);
 });
+test("US mobile view keeps the status colors in each dialog", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await page.locator("[name=password]").fill("admin-demo");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText(/New York City, NY/)).toBeVisible();
+  await page.getByText("Pause live feed").click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+  for (const status of ["Pending", "Accepted", "Completed", "Cancelled"]) {
+    const badge = page.locator("tbody .pill." + status).first();
+    const color = await badge.evaluate((el) => getComputedStyle(el).color);
+    await badge.click();
+    const modal = page.locator("dialog .pill");
+    await expect(modal).toHaveText(status);
+    await expect(modal).toHaveCSS("color", color);
+    await page.keyboard.press("Escape");
+  }
+});
