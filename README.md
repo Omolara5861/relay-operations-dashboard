@@ -2,6 +2,18 @@
 
 FE-ASMT-001 · Local evaluation project. All names, accounts and locations are synthetic.
 
+## Dashboard Preview
+
+![Operations Dashboard](./screenshots/dashboard.png)
+
+### Request Details
+
+![Request Details](./screenshots/request-details.png)
+
+### Mobile View
+
+<img src="./screenshots/mobile.png" width="350" alt="Mobile dashboard" />
+
 ## Run locally
 
 Use Node.js 24 and npm. From the directory containing package.json run:
