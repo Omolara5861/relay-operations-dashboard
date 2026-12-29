@@ -32,9 +32,15 @@ On Linux, Playwright may also need system dependencies (npx playwright install -
 
 Vitest covers filtering, pagination, authorisation, status conflicts and event ordering. Playwright exercises the sign-in and cancellation flow, a simulated failed list request and retry, feed controls, sign-out, API permissions and concurrent cancellations.
 
-## Design
+## Architecture and Design Decisions
 
-- Next.js App Router renders the session gate in app/page.tsx. React components in app/client.tsx use Tailwind and app/style.css. TanStack Table handles the table UI. TanStack Query owns server state. Search, status, sort and page form the list cache key.
+- Next.js App Router handles the initial session check in `app/page.tsx`.
+- `app/client.tsx` manages authentication, session expiration and the React Query provider.
+- `app/components/` contains reusable UI components and individual dashboard features, including the request table, filters, summary cards, provider map and request details modal.
+- `app/hooks/useRequests.ts` manages request fetching, filtering, sorting and pagination using TanStack Query.
+- `app/hooks/useLiveFeed.ts` handles live updates, event deduplication, reconnection and data synchronisation.
+- `app/lib/requests.ts` centralises API requests, CSV downloads and timestamp formatting.
+- TanStack Table manages the request table, while Tailwind CSS and custom styles handle responsive layouts and presentation.
 - app/api/[...path]/route.ts implements POST /api/auth/login and /api/auth/logout, GET /api/auth/me, GET /api/requests, GET /api/requests/{id}, POST /api/requests/{id}/cancel and GET /api/providers. List parameters are q, status, sort, desc and page. Pages contain eight rows. Totals cover all 48 requests regardless of filtering.
 - app/core.ts contains the shared types and testable business rules. The server checks role and current status synchronously before mutating a request. The client disables the action while pending and invalidates list and detail queries after either outcome. An expired session returns 401 and clears the client cache. Forbidden, missing and conflicting requests return 403, 404 and 409 respectively.
 - app/store.ts advances the simulation on API reads and actions. The four-second provider poll returns a complete six-provider coordinate snapshot plus the latest event per entity. One provider deliberately stops reporting periodically. After 16 seconds its location is marked stale. A request can change every third tick. The simulator recycles completed records for demonstration. Cancelled records stay cancelled.
@@ -48,7 +54,7 @@ Demo credentials are public. The server issues a random opaque HttpOnly, SameSit
 
 ## AI assistance
 
-OpenAI ChatGPT and Codex were used to interpret the requirements, design and generate the implementation, create synthetic data, write and run tests, troubleshoot the local test environment and prepare this documentation.
+I used ChatGPT and Codex throughout the development process to help interpret requirements, explore implementation approaches, generate code and automated tests, troubleshoot issues and prepare documentation. I directed the design and implementation process, reviewed the generated work, requested improvements and independently tested the application locally to verify its functionality against the assessment requirements.
 
 ## Optional enhancements
 
