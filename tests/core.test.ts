@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { accept, cancel, list, type Job } from "../app/core";
+import { accept, cancel, list, requestsCsv, type Job } from "../app/core";
 const job = (i: number): Job => ({
   id: String(i),
   customer: "John",
@@ -40,4 +40,27 @@ it("ignores duplicate and late updates independently per entity", () => {
     true,
     true,
   ]);
+});
+it("exports the full filtered snapshot in table order across pages", () => {
+  const jobs = Array.from({ length: 14 }, (_, i) => job(i));
+  jobs[0].status = "Accepted";
+  jobs[1].customer = "Other";
+  const csv = requestsCsv(
+    jobs,
+    new URLSearchParams("q=john&status=Pending&sort=id&desc=true&page=2"),
+  );
+  const lines = csv.trim().split("\r\n");
+  expect(lines).toHaveLength(13);
+  expect(lines[1]).toMatch(/^"13",/);
+  expect(lines.at(-1)).toMatch(/^"2",/);
+  expect(
+    requestsCsv([], new URLSearchParams()).trim().split("\r\n"),
+  ).toHaveLength(1);
+});
+it("quotes CSV punctuation and neutralises spreadsheet formula prefixes", () => {
+  const csv = requestsCsv(
+    [{ ...job(1), customer: '=A1,"test"', provider: "" }],
+    new URLSearchParams(),
+  );
+  expect(csv).toContain(`"'=A1,""test""","Unassigned"`);
 });

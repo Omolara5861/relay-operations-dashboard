@@ -4,16 +4,16 @@ FE-ASMT-001 · Local evaluation project. All names, accounts and locations are s
 
 ## Run locally
 
-Use Node.js 24 and npm. From the directory containing package.json run:
+Use Node.js 24 and pnpm 11. From the directory containing package.json run:
 
-    npm ci
-    npm run dev
+    pnpm install --frozen-lockfile
+    pnpm dev
 
 Open http://localhost:3000. No environment variables, database or external map keys are needed.
 
 | Select role | Demo password | Access |
 | --- | --- | --- |
-| Operations Admin | admin-demo | View and cancel pending requests |
+| Operations Admin | admin-demo | View requests, export CSV and cancel pending requests |
 | Read-only Viewer | viewer-demo | View only |
 
 Filter by Pending, open SR-1048 and confirm cancellation. Check the updated totals and try the viewer account. Pause the feed, wait 20 seconds and reconnect to see stale markers recover. Restart the server to reset the in-memory data.
@@ -22,13 +22,13 @@ Filter by Pending, open SR-1048 and confirm cancellation. Check the updated tota
 
 Stop the development server first. Run these commands in order:
 
-    npm run typecheck
-    npm test
-    npm run build
-    npx playwright install chromium
-    npm run e2e
+    pnpm typecheck
+    pnpm test
+    pnpm build
+    pnpm exec playwright install chromium
+    pnpm e2e
 
-On Linux, Playwright may also need system dependencies (npx playwright install --with-deps chromium). Optionally set CHROMIUM_PATH to an installed Chromium executable. Playwright starts a fresh production server on port 3100. For a manual production run use npm run start after the build.
+On Linux, Playwright may also need system dependencies (pnpm exec playwright install --with-deps chromium). Optionally set CHROMIUM_PATH to an installed Chromium executable. Playwright starts a fresh production server on port 3100. For a manual production run use pnpm start after the build.
 
 Vitest covers filtering, pagination, authorisation, status conflicts and event ordering. Playwright exercises the sign-in and cancellation flow, a simulated failed list request and retry, feed controls, sign-out, API permissions and concurrent cancellations.
 
@@ -49,3 +49,10 @@ Demo credentials are public. The server issues a random opaque HttpOnly, SameSit
 ## AI assistance
 
 OpenAI ChatGPT and Codex were used to interpret the requirements, design and generate the implementation, create synthetic data, write and run tests, troubleshoot the local test environment and prepare this documentation.
+
+## Optional enhancements
+
+- Each status card shows its share of all requests as a horizontal bar with a text percentage. Table filters leave the global totals unchanged.
+- Operations Admin can select **Export CSV** to download all matching requests across pages in the active sort order. GET /api/requests/export.csv reads the same filters and sorting as the list, using one current server snapshot. Live changes between loading the table and downloading can change the results. The export includes six table fields with UTC timestamps. Exporting is disabled for empty results. Retry a failed download with the same button.
+- Bulk downloads are restricted to admins in both the UI and the API. A viewer can still inspect individual records. CSV fields are quoted and formula-like prefixes are escaped for spreadsheet use.
+- GitHub Actions runs type checking, Vitest, a production build and Playwright on pushes and pull requests. Commit pnpm-lock.yaml at the repository root alongside package.json. No secrets are required.

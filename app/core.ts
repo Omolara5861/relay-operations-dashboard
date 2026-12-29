@@ -45,7 +45,7 @@ export function cancel(job: Job | undefined, role: Role, now: number) {
   job.updated = now;
   return 200;
 }
-export function list(jobs: Job[], params: URLSearchParams) {
+export function matchingJobs(jobs: Job[], params: URLSearchParams) {
   const q = (params.get("q") || "").trim().toLowerCase(),
     status = params.get("status");
   const key = params.get("sort") || "created";
@@ -64,6 +64,10 @@ export function list(jobs: Job[], params: URLSearchParams) {
           numeric: true,
         }) || a.id.localeCompare(b.id),
   );
+  return filtered;
+}
+export function list(jobs: Job[], params: URLSearchParams) {
+  const filtered = matchingJobs(jobs, params);
   const pages = Math.max(1, Math.ceil(filtered.length / 8)),
     page = Math.min(
       pages,
@@ -80,3 +84,32 @@ export function list(jobs: Job[], params: URLSearchParams) {
   };
 }
 export type Result = ReturnType<typeof list>;
+
+// Quote every field. Spreadsheet readers may evaluate formula-like values even in quoted cells.
+function csvCell(value: string) {
+  const safe = /^\s*[=+@-]|^[\t\r\n]/.test(value) ? "'" + value : value;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
+export function requestsCsv(jobs: Job[], params: URLSearchParams) {
+  const rows = matchingJobs(jobs, params).map((job) => [
+    job.id,
+    job.customer,
+    job.provider || "Unassigned",
+    job.status,
+    new Date(job.created).toISOString(),
+    new Date(job.updated).toISOString(),
+  ]);
+  const headers = [
+    "Request ID",
+    "Customer",
+    "Provider",
+    "Status",
+    "Created (UTC)",
+    "Updated (UTC)",
+  ];
+  return (
+    "\uFEFF" +
+    [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") +
+    "\r\n"
+  );
+}

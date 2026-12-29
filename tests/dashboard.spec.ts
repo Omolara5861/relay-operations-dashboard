@@ -66,3 +66,45 @@ test("two admins cannot cancel the same pending request twice", async ({
     await Promise.all(admins.map((ctx) => ctx.dispose()));
   }
 });
+
+test("admin can retry an export and download matching rows across pages", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("[name=password]").fill("admin-demo");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByText(/% of all requests/)).toHaveCount(4);
+  const button = page.getByRole("button", { name: "Export CSV" });
+  await page.route(
+    /\/api\/requests\/export\.csv/,
+    (route) => route.fulfill({ status: 500 }),
+    { times: 1 },
+  );
+  await button.click();
+  await expect(page.getByText(/Could not download/)).toBeVisible();
+  const file = page.waitForEvent("download", { timeout: 5000 });
+  await button.click();
+  const download = await file;
+  expect(download.suggestedFilename()).toBe("relay-requests.csv");
+  const { readFile } = await import("node:fs/promises");
+  const csv = await readFile(await download.path(), "utf8");
+  expect(csv.trim().split("\r\n")).toHaveLength(49);
+  await page.getByLabel("Search requests").fill("SR-1048");
+  await expect(page.getByText(/1 requests · Page 1 of 1/)).toBeVisible();
+  const filtered = page.waitForEvent("download");
+  await button.click();
+  const rows = (await readFile(await (await filtered).path(), "utf8"))
+    .trim()
+    .split("\r\n");
+  expect(rows).toHaveLength(2);
+  expect(rows[1]).toContain("SR-1048");
+});
+test("CSV export requires an admin session", async ({ request }) => {
+  const url = "/api/requests/export.csv";
+  expect((await request.get(url)).status()).toBe(401);
+  await request.post("/api/auth/login", {
+    headers: { "x-dispatch": "1" },
+    data: { role: "viewer", password: "viewer-demo" },
+  });
+  expect((await request.get(url)).status()).toBe(403);
+});

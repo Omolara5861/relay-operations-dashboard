@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, advance, session, record } from "../../store";
-import { cancel, list } from "../../core";
+import { cancel, list, requestsCsv } from "../../core";
 function json(data: unknown, status = 200) {
   return NextResponse.json(data, {
     status,
@@ -16,7 +16,7 @@ async function route(req: NextRequest) {
   if (post && path === "auth/login") {
     const { role, password } = (await req.json().catch(() => null)) ?? {};
     if (!["admin", "viewer"].includes(role) || password !== role + "-demo")
-      return json("Check your demo password", 401);
+      return json("Incorrect password, please check and try again.", 401);
     db.sessions.delete(id);
     const key = crypto.randomUUID();
     db.sessions.set(key, { role, expires: Date.now() + 1800000 });
@@ -40,6 +40,16 @@ async function route(req: NextRequest) {
   if (!user) return json("Session expired", 401);
   if (!post && path === "auth/me") return json({ role: user.role });
   advance();
+  if (!post && path === "requests/export.csv") {
+    if (user.role !== "admin") return json("Admin access required", 403);
+    return new Response(requestsCsv(db.jobs, req.nextUrl.searchParams), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Content-Disposition": 'attachment; filename="relay-requests.csv"',
+      },
+    });
+  }
   if (!post && path === "requests")
     return json(list(db.jobs, req.nextUrl.searchParams));
   if (!post && path === "providers")

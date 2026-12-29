@@ -413,6 +413,22 @@ function Board({ role }: { role: Role }) {
     queryFn: () => api<Result>("requests?" + params),
   });
   const d = result.data;
+  const total = d ? statuses.reduce((sum, key) => sum + d.counts[key], 0) : 0;
+  const download = useMutation({
+    mutationFn: async (query: string) => {
+      const response = await fetch("/api/requests/export.csv?" + query, {
+        cache: "no-store",
+      });
+      if (response.status === 401) window.dispatchEvent(new Event("expired"));
+      if (!response.ok) throw new Error("Export failed");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "relay-requests.csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    },
+  });
   const columns: ColumnDef<Job>[] = [
     {
       accessorKey: "id",
@@ -468,6 +484,25 @@ function Board({ role }: { role: Role }) {
             <strong className="block mt-2 text-3xl">
               {d?.counts[s] ?? "—"}
             </strong>
+            {d && total > 0 && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"
+                >
+                  <div
+                    className={"h-full rounded-full " + s}
+                    style={{
+                      width: (100 * d.counts[s]) / total + "%",
+                      backgroundColor: "currentColor",
+                    }}
+                  />
+                </div>
+                <small>
+                  {((100 * d.counts[s]) / total).toFixed(1)}% of all requests
+                </small>
+              </>
+            )}
           </div>
         ))}
       </div>
@@ -498,7 +533,21 @@ function Board({ role }: { role: Role }) {
                 <option key={s}>{s}</option>
               ))}
             </select>
+            {role === "admin" && (
+              <button
+                disabled={!d?.total || result.isError || download.isPending}
+                title="Download all matching requests across pages"
+                onClick={() => download.mutate(params)}
+              >
+                {download.isPending ? "Exporting…" : "Export CSV"}
+              </button>
+            )}
           </div>
+          {download.isError && (
+            <p role="alert" className="px-5 pb-3">
+              Could not download the file. Select Export CSV to retry.
+            </p>
+          )}
           {result.isError ? (
             <Retry run={() => result.refetch()} />
           ) : !d ? (
