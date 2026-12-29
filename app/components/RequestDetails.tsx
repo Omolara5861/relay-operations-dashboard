@@ -26,6 +26,7 @@ export function RequestDetails({
   });
   const action = useMutation({
     mutationFn: () => api<Job>("requests/" + id + "/cancel", {}),
+    // Another admin may have cancelled first. Refresh both the list and the open dialog even on conflict.
     onSettled: () => client.invalidateQueries({ queryKey: ["jobs"] }),
   });
   const job = detail.data;

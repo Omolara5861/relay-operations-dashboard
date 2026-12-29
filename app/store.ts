@@ -85,6 +85,7 @@ export function advance() {
   const old = db.tick;
   db.tick = tick;
   db.providers.forEach((p, i) => {
+    // Skip updates for the sixth provider long enough to demonstrate the stale marker and its recovery.
     if (i === 5 && tick % 12 < 9) return;
     p.lng =
       -74.025 +

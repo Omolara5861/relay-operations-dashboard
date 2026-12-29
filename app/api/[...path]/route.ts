@@ -62,6 +62,7 @@ async function route(req: NextRequest) {
   if (m && post === !!m[2]) {
     const job = db.jobs.find((j) => j.id === m[1]);
     if (post) {
+      // Use the role from the server session. A viewer can call this endpoint even though the UI hides the button.
       const code = cancel(job, user.role, Date.now());
       if (code !== 200)
         return json(

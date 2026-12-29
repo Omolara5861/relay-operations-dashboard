@@ -22,6 +22,7 @@ export function useLiveFeed() {
           events: Change[];
           epoch: number;
         }>("providers");
+        // A server restart resets sequence numbers. Forget the old ones so new events are accepted.
         if (epoch.current !== snapshot.epoch) {
           last.current.clear();
           epoch.current = snapshot.epoch;
@@ -31,6 +32,7 @@ export function useLiveFeed() {
         for (const event of snapshot.events)
           if (accept(last.current, event) && event.entityId.startsWith("SR-"))
             changed = true;
+        // After a disconnect, refresh requests even if this poll contains no new request events.
         if (changed || sync.current)
           await client.invalidateQueries({ queryKey: ["jobs"] });
         sync.current = false;

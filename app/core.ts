@@ -33,6 +33,7 @@ export type Change = {
   lng?: number;
 };
 export function accept(last: Map<string, number>, e: Change) {
+  // Each poll can repeat the last event for each entity. Only process newer sequences for that entity.
   if (e.seq <= (last.get(e.entityId) ?? -1)) return false;
   last.set(e.entityId, e.seq);
   return true;
@@ -40,6 +41,8 @@ export function accept(last: Map<string, number>, e: Change) {
 export function cancel(job: Job | undefined, role: Role, now: number) {
   if (role !== "admin") return 403;
   if (!job) return 404;
+  // Keep this check and the update synchronous in the single-process mock.
+  // A shared database would need a conditional update to prevent two successful cancellations.
   if (job.status !== "Pending") return 409;
   job.status = "Cancelled";
   job.updated = now;
@@ -78,6 +81,7 @@ export function list(jobs: Job[], params: URLSearchParams) {
     page,
     pages,
     total: filtered.length,
+    // The summary cards cover all requests, even when the queue is filtered.
     counts: Object.fromEntries(
       statuses.map((s) => [s, jobs.filter((j) => j.status === s).length]),
     ),
