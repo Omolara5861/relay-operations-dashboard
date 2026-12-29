@@ -1,0 +1,33 @@
+name: Docker smoke test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - run: docker compose up --build --wait --wait-timeout 90
+      - name: Check the dashboard and authenticated feed
+        run: |
+          curl -fsS http://127.0.0.1:3000/ > /dev/null
+          docker compose exec -T relay node - <<'JS'
+          const WebSocket = require("ws");
+          const origin = "http://127.0.0.1:3000";
+          setTimeout(() => process.exit(1), 15000);
+          fetch(origin + "/api/auth/login", {
+            method: "POST",
+            headers: {"Content-Type":"application/json","x-dispatch":"1"},
+            body: JSON.stringify({role:"viewer",password:"viewer-demo"})
+          }).then(res => {
+            if (!res.ok) throw Error("Login failed");
+            const cookie = res.headers.get("set-cookie").split(";")[0];
+            const ws = new WebSocket("ws://127.0.0.1:3000/live", {origin,headers:{cookie}});
+            ws.once("message", data => process.exit(JSON.parse(data).providers.length >= 5 ? 0 : 1));
+          });
+          JS
+      - if: failure()
+        run: docker compose logs
+      - if: always()
+        run: docker compose down
