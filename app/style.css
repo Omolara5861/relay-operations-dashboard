@@ -810,3 +810,20 @@ aside {
     transition: none;
   }
 }
+
+.pin.cluster {
+  width: 40px;
+  height: 40px;
+  font-weight: 800;
+  box-shadow: 0 0 0 5px #7651dd33;
+}
+.nearby {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 12px 16px 0;
+}
+.nearby button[aria-pressed="true"] {
+  color: white;
+  background: #6043ce;
+}
