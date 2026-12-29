@@ -55,20 +55,29 @@ Vitest covers filtering, pagination, authorisation, status conflicts and event o
 - TanStack Table manages the request table, while Tailwind CSS and custom styles handle responsive layouts and presentation.
 - app/api/[...path]/route.ts implements POST /api/auth/login and /api/auth/logout, GET /api/auth/me, GET /api/requests, GET /api/requests/{id}, POST /api/requests/{id}/cancel and GET /api/providers. List parameters are q, status, sort, desc and page. Pages contain eight rows. Totals cover all 48 requests regardless of filtering.
 - app/core.ts contains the shared types and testable business rules. The server checks role and current status synchronously before mutating a request. The client disables the action while pending and invalidates list and detail queries after either outcome. An expired session returns 401 and clears the client cache. Forbidden, missing and conflicting requests return 403, 404 and 409 respectively.
-- app/store.ts advances the simulation on API reads and actions. The four-second provider poll returns a complete six-provider coordinate snapshot plus the latest event per entity. One provider deliberately stops reporting periodically. After 16 seconds its location is marked stale. A request can change every third tick. The simulator recycles completed records for demonstration. Cancelled records stay cancelled.
+- app/store.ts advances the simulation on API reads and actions. The four-second provider feed returns a complete six-provider coordinate snapshot plus the latest event per entity. One provider deliberately stops reporting periodically. After 16 seconds its location is marked stale. A request can change every third tick. The simulator recycles completed records for demonstration. Cancelled records stay cancelled.
 - Each event carries an ID and a sequence. The client remembers the highest sequence per entity and ignores repeats and older events. New request events invalidate cached requests. Markers use the authoritative snapshot. After a pause, feed error or server restart, the client refreshes request data alongside the snapshot. The feed recovers current state, not a history of intermediate events.
 
 ## Boundaries and production changes
 
-This is a single-process mock. It has no durable storage, true GPS, socket transport or distributed locking. The coordinate view is schematic. Use a transactional conditional update in production so concurrent servers cannot both confirm the same cancellation.
+This is a single-process mock. It has no durable storage, true GPS or distributed locking. The coordinate view is schematic. Use a transactional conditional update in production so concurrent servers cannot both confirm the same cancellation.
 
 Demo credentials are public. The server issues a random opaque HttpOnly, SameSite=Strict session cookie with a 30-minute lifetime and sets Secure over HTTPS. All POST requests require a custom header with cross-origin access disabled. In production enforce HTTPS and Secure cookies, use a real identity provider, rotate and revoke sessions in a shared store, validate Origin and session-bound CSRF tokens on mutations, and enforce user and organisation permissions on every backend operation.
 
 ## AI assistance
 
-I used ChatGPT and Codex throughout the development process to help interpret requirements, explore implementation approaches, generate code and automated tests, troubleshoot issues and prepare documentation. I directed the design and implementation process, reviewed the generated work, requested improvements and independently tested the application locally to verify its functionality against the assessment requirements.
+I used ChatGPT and Codex throughout the development process to help interpret requirements, explore implementation approaches, generate code and automated tests, troubleshoot issues and prepare documentation. I directed the design and implementation process, reviewed the generated work, requested improvements and independently tested the application locally to verify its functionality against the assessment requirements. ChatGPT and Codex also generated the WebSocket integration, clustering logic, Docker configuration and additional tests.
+
+## Running with Docker
+
+With Docker Compose v2 installed, run `docker compose up --build` from the project root, then open http://localhost:3000. Stop any local server using port 3000 first. Use the same demo accounts as above. Run `docker compose down` to remove the container. The multi-stage image runs as a non-root user. A separate GitHub Actions workflow checks the container, login and first WebSocket snapshot.
 
 ## Optional enhancements
+
+- The custom Node server (server.cjs) serves Next.js and a read-only WebSocket at /live. It checks the browser origin and reads the authenticated provider API on the server for each connection every four seconds. This keeps both transports on one simulation and rechecks sessions. A larger deployment should share a publisher across subscribers. Run via npm run dev or npm start after building so the socket server is included.
+- The browser switches to HTTP polling if the stream closes, retries the socket with exponential backoff from 1 to 30 seconds and refreshes request data on recovery. A 12-second silence triggers a reconnect. Use Pause live feed and Reconnect to test manual recovery. Playwright also simulates an interrupted connection and checks fallback, recovery and unauthorised access.
+- The map groups providers within 0.011 coordinate degrees of each group's first marker. This is a visual approximation for the fixed demo map. Select a numbered marker to show the group, then select a name to inspect coordinates. The full list remains available. Positions are synthetic.
+
 
 - Each status card shows its share of all requests as a progress ring with a text percentage. Table filters leave the global totals unchanged.
 - Operations Admin can select **Export CSV** to download all matching requests across pages in the active sort order. GET /api/requests/export.csv reads the same filters and sorting as the list, using one current server snapshot. Live changes between loading the table and downloading can change the results. The export includes six table fields with UTC timestamps. Exporting is disabled for empty results. Retry a failed download with the same button.
