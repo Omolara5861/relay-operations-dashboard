@@ -26,8 +26,8 @@ function seed() {
       "On trip",
       "Available",
     ][i],
-    lat: 6.42 + [0.06, 0.03, 0.075, 0.018, 0.055, 0.04][i],
-    lng: 3.36 + [0.018, 0.035, 0.054, 0.072, 0.082, 0.055][i],
+    lat: 40.665 + [0.06, 0.03, 0.075, 0.018, 0.055, 0.04][i],
+    lng: -74.025 + [0.018, 0.035, 0.054, 0.072, 0.082, 0.055][i],
     updated: now,
   }));
   const jobs: Job[] = Array.from({ length: 48 }, (_, i) => {
@@ -51,8 +51,8 @@ function seed() {
       status: statuses[i % 4],
       created,
       updated: created + (i % 4) * 260000,
-      pickup: "6.45" + i + ", 3.3800",
-      destination: "6.47" + i + ", 3.4100",
+      pickup: (40.711 + i * 0.0005).toFixed(4) + ", -74.0060",
+      destination: (40.677 + i * 0.0004).toFixed(4) + ", -73.9800",
     };
   });
   return {
@@ -87,7 +87,7 @@ export function advance() {
   db.providers.forEach((p, i) => {
     if (i === 5 && tick % 12 < 9) return;
     p.lng =
-      3.36 +
+      -74.025 +
       [0.018, 0.035, 0.054, 0.072, 0.082, 0.055][i] +
       0.006 * Math.sin(tick * 0.4 + i);
     p.updated = Date.now();

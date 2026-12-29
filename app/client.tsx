@@ -25,7 +25,8 @@ import {
 const label = (r: Role) =>
   r === "admin" ? "Operations Admin" : "Read-only Viewer";
 const time = (n: number) =>
-  new Date(n).toLocaleString("en-GB", {
+  new Date(n).toLocaleString("en-US", {
+    timeZone: "America/New_York",
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -48,12 +49,94 @@ async function api<T>(path: string, body?: object): Promise<T> {
   if (!r.ok) throw Error(typeof data === "string" ? data : "Please try again");
   return data;
 }
+
+const icons = [
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinejoin="round"
+    strokeLinecap="round"
+  >
+    <path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z" />
+  </svg>,
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinejoin="round"
+    strokeLinecap="round"
+  >
+    <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2" />
+  </svg>,
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinejoin="round"
+    strokeLinecap="round"
+  >
+    <path d="M4 12h16m-7-7 7 7-7 7" />
+  </svg>,
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinejoin="round"
+    strokeLinecap="round"
+  >
+    <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 12l3 3 5-6" />
+  </svg>,
+  <svg
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.9"
+    strokeLinejoin="round"
+    strokeLinecap="round"
+  >
+    <path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9l6 6m0-6-6 6" />
+  </svg>,
+];
 function Brand() {
   return (
-    <strong className="flex items-center gap-2 text-xl tracking-tight">
-      <span className="logo">↗</span>Relay
-    </strong>
+    <div className="brand">
+      <svg width="32" height="32" viewBox="0 0 32 32">
+        <path
+          fill="currentColor"
+          d="M2 7L14 1h15L18 15H5L17 6H2zm0 24 11-14h14l-12 9h15l-12 5Z"
+        />
+      </svg>
+      <span>Relay</span>
+    </div>
   );
+}
+function Avatar({ name }: { name: string }) {
+  return (
+    <span className="avatar" aria-hidden="true">
+      {name
+        .split(" ")
+        .map((n) => n[0])
+        .join("")}
+    </span>
+  );
+}
+function Pill({ status }: { status: Job["status"] }) {
+  return <span className={"pill " + status}>{status}</span>;
 }
 export default function Client({ initial }: { initial?: Role }) {
   const [client] = useState(
@@ -98,7 +181,10 @@ export default function Client({ initial }: { initial?: Role }) {
   }
   if (!role)
     return (
-      <main className="grid min-h-screen place-items-center p-5">
+      <main
+        style={{ margin: 0, display: "grid" }}
+        className="loginpage min-h-screen place-items-center p-5"
+      >
         <form
           className="panel login"
           onSubmit={(e) => {
@@ -133,7 +219,7 @@ export default function Client({ initial }: { initial?: Role }) {
             Demo password · <code>{choice}-demo</code>
           </p>
           {msg && <p role="alert">{msg}</p>}
-          <button className="primary" disabled={busy}>
+          <button className="solid" disabled={busy}>
             Sign in
           </button>
         </form>
@@ -141,19 +227,7 @@ export default function Client({ initial }: { initial?: Role }) {
     );
   return (
     <QueryClientProvider client={client}>
-      <header>
-        <div className="wrap flex items-center justify-between gap-2">
-          <Brand />
-          <div className="flex gap-3 items-center">
-            <span>{label(role)}</span>
-            <button disabled={busy} onClick={() => auth()}>
-              Sign out
-            </button>
-          </div>
-        </div>
-      </header>
-      {msg && <p role="alert">{msg}</p>}
-      <Board role={role} />
+      <Board role={role} logout={() => auth()} busy={busy} message={msg} />
     </QueryClientProvider>
   );
 }
@@ -164,7 +238,7 @@ function Retry({ run }: { run: () => void }) {
     </div>
   );
 }
-function Live() {
+function useLive() {
   const client = useQueryClient();
   const [paused, pause] = useState(false),
     [now, clock] = useState(0),
@@ -208,22 +282,30 @@ function Live() {
     const t = setInterval(() => clock(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+  return {
+    feed,
+    paused,
+    now,
+    toggle: () => {
+      sync.current = true;
+      pause(!paused);
+    },
+    selected,
+    choose,
+    pause,
+  };
+}
+function Live({ live }: { live: ReturnType<typeof useLive> }) {
+  const { feed, now, selected, choose, pause } = live;
   const people = feed.data?.providers ?? [],
     person = people.find((x) => x.id === selected);
   const stale = (p: Provider) => now - p.updated > 16000;
   return (
-    <aside className="panel">
-      <div className="p-5 flex justify-between items-center">
+    <section className="panel">
+      <div className="flex between pad">
         <h2>Provider map</h2>
-        <span className={paused || feed.isError ? "warn" : "live"}>
-          ●{" "}
-          {paused
-            ? "Paused"
-            : feed.isError
-              ? "Disconnected"
-              : feed.isPending
-                ? "Connecting"
-                : "Live"}
+        <span className="muted">
+          {people.filter((p) => p.status === "Available").length} available
         </span>
       </div>
       {feed.isError && (
@@ -238,20 +320,36 @@ function Live() {
         <p className="p-5">Loading map…</p>
       ) : (
         <>
-          <div className="map" aria-label="Simulated Lagos coordinates">
+          <div className="map" aria-label="Simulated New York City coordinates">
             {people.map((p) => (
               <button
                 key={p.id}
                 aria-label={p.name}
                 aria-pressed={selected === p.id}
-                className={"pin " + (stale(p) ? "old" : "")}
+                className={
+                  "pin " +
+                  (p.status === "Available" ? "free " : "") +
+                  (selected === p.id ? "selected " : "") +
+                  (stale(p) ? "old" : "")
+                }
                 style={{
-                  left: (p.lng - 3.36) * 1000 + "%",
-                  bottom: (p.lat - 6.42) * 1000 + "%",
+                  left: (p.lng + 74.025) * 1000 + "%",
+                  top: (40.765 - p.lat) * 1000 + "%",
                 }}
                 onClick={() => choose(p.id)}
               >
-                {p.id}
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                >
+                  <path d="M3 10L21 3l-7 18-3-8z" />
+                </svg>
               </button>
             ))}
           </div>
@@ -259,20 +357,21 @@ function Live() {
             <div className="px-5 pt-4">
               <b>{person.name}</b>
               <p>
-                {person.lat.toFixed(4)}° N, {person.lng.toFixed(4)}° E
+                {person.lat.toFixed(4)}° N, {Math.abs(person.lng).toFixed(4)}° W
               </p>
             </div>
           )}
           <div className="p-3">
             {people.map((p) => (
               <button
-                className="person"
+                className={selected === p.id ? "person selected" : "person"}
                 key={p.id}
                 aria-pressed={selected === p.id}
                 onClick={() => choose(p.id)}
               >
+                <Avatar name={p.name} />
                 <span>
-                  {p.id} · {p.name}
+                  {p.name}
                   <small>{p.status}</small>
                 </span>
                 <span className={stale(p) ? "warn" : ""}>
@@ -284,18 +383,8 @@ function Live() {
           </div>
         </>
       )}
-      <div className="px-5 pb-5">
-        <button
-          onClick={() => {
-            sync.current = true;
-            pause(!paused);
-          }}
-        >
-          {paused ? "Reconnect" : "Pause live feed"}
-        </button>
-        <small>Simulated positions · 4s updates</small>
-      </div>
-    </aside>
+      <p className="px-5 pb-5 text-xs">Simulated positions · 4s updates</p>
+    </section>
   );
 }
 function Details({
@@ -333,7 +422,7 @@ function Details({
         if (!action.isPending) close();
       }}
     >
-      <div className="flex justify-between items-center">
+      <div className="flex between">
         <h2 id="title">Request {id}</h2>
         <button disabled={action.isPending} onClick={close}>
           Close
@@ -355,9 +444,11 @@ function Details({
               Created: time(j.created),
               Updated: time(j.updated),
             }).map(([k, v]) => (
-              <div key={k}>
+              <div className="detail" key={k}>
                 <dt>{k}</dt>
-                <dd>{v}</dd>
+                <dd>
+                  {k === "Status" ? <Pill status={j.status} /> : <b>{v}</b>}
+                </dd>
               </div>
             ))}
           </dl>
@@ -367,7 +458,7 @@ function Details({
             (confirm ? (
               <>
                 <p>Cancel this request? This cannot be undone.</p>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     disabled={action.isPending}
                     onClick={() => ask(false)}
@@ -395,7 +486,26 @@ function Details({
     </dialog>
   );
 }
-function Board({ role }: { role: Role }) {
+function Board({
+  role,
+  logout,
+  busy,
+  message,
+}: {
+  role: Role;
+  logout: () => void;
+  busy: boolean;
+  message: string;
+}) {
+  const live = useLive();
+  const [mapOnly, view] = useState(false),
+    [menu, show] = useState(false),
+    [compact, collapse] = useState(false);
+  function navigate(map: boolean) {
+    view(map);
+    show(false);
+  }
+
   const [q, search] = useState(""),
     [status, filter] = useState(""),
     [page, go] = useState(1),
@@ -434,12 +544,21 @@ function Board({ role }: { role: Role }) {
       accessorKey: "id",
       header: "Request",
       cell: (c) => (
-        <button className="link" onClick={() => open(c.row.original.id)}>
+        <button className="id" onClick={() => open(c.row.original.id)}>
           {c.row.original.id}
         </button>
       ),
     },
-    { accessorKey: "customer", header: "Customer" },
+    {
+      accessorKey: "customer",
+      header: "Customer",
+      cell: (c) => (
+        <span className="flex">
+          <Avatar name={c.row.original.customer} />
+          {c.row.original.customer}
+        </span>
+      ),
+    },
     {
       accessorKey: "provider",
       header: "Provider",
@@ -448,16 +567,20 @@ function Board({ role }: { role: Role }) {
     {
       accessorKey: "status",
       header: "Status",
-      cell: (c) => (
-        <span className={"pill " + c.row.original.status}>
-          {c.row.original.status}
-        </span>
-      ),
+      cell: (c) => <Pill status={c.row.original.status} />,
     },
     ...["created", "updated"].map((k) => ({
       accessorKey: k,
       header: k === "created" ? "Created" : "Updated",
-      cell: (c: { getValue: () => unknown }) => time(Number(c.getValue())),
+      cell: (c: { getValue: () => unknown }) => {
+        const [date, hour] = time(Number(c.getValue())).split(", ");
+        return (
+          <time>
+            {date}
+            <span>{hour}</span>
+          </time>
+        );
+      },
     })),
   ];
   const table = useReactTable({
@@ -474,157 +597,383 @@ function Board({ role }: { role: Role }) {
     },
   });
   return (
-    <main className="wrap pb-10">
-      <h1>Service requests</h1>
-      <p>Monitor requests and provider activity across Lagos.</p>
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 my-6">
-        {statuses.map((s) => (
-          <div className="panel p-4" key={s}>
-            <span className={"pill " + s}>{s}</span>
-            <strong className="block mt-2 text-3xl">
-              {d?.counts[s] ?? "—"}
-            </strong>
-            {d && total > 0 && (
-              <>
-                <div
-                  aria-hidden="true"
-                  className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"
-                >
-                  <div
-                    className={"h-full rounded-full " + s}
-                    style={{
-                      width: (100 * d.counts[s]) / total + "%",
-                      backgroundColor: "currentColor",
-                    }}
-                  />
-                </div>
+    <div className={menu ? "open" : compact ? "collapsed" : ""}>
+      <button
+        aria-label="Close navigation"
+        className="scrim"
+        onClick={() => show(false)}
+      />
+      <aside>
+        <Brand />
+        <small>WORKSPACE</small>
+        <nav>
+          <button
+            className={!mapOnly ? "active" : ""}
+            title="Requests"
+            onClick={() => navigate(false)}
+          >
+            {icons[0]}
+            <span>Requests</span>
+          </button>
+          <button
+            className={mapOnly ? "active" : ""}
+            title="Provider map"
+            onClick={() => navigate(true)}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.9"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+            >
+              <path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15" />
+            </svg>
+            <span>Provider map</span>
+          </button>
+        </nav>
+        <div className="spacer" />
+        <button
+          title="Switch theme"
+          onClick={() => document.body.classList.toggle("dark")}
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          >
+            <path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z" />
+          </svg>
+          <span>Switch theme</span>
+        </button>
+        <button
+          title="Toggle menu"
+          onClick={() => (menu ? show(false) : collapse(!compact))}
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.9"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          >
+            <path d="M3 5h18M3 12h18M3 19h18" />
+          </svg>
+          <span>Toggle menu</span>
+        </button>
+        <button title="Sign out" disabled={busy} onClick={logout}>
+          ↪ <span>Sign out</span>
+        </button>
+        <div className="flex account">
+          <Avatar name={label(role)} />
+          <div>
+            <b>{label(role)}</b>
+            <div>Demo account</div>
+          </div>
+        </div>
+      </aside>
+      <main>
+        <header>
+          <div className="flex">
+            <button
+              className="menu"
+              onClick={() => show(true)}
+              aria-label="Open navigation"
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              >
+                <path d="M3 5h18M3 12h18M3 19h18" />
+              </svg>
+            </button>
+            <span className="crumb">Workspace　 / </span>
+            <b>Operations</b>
+          </div>
+          <div className="flex">
+            <span
+              className={
+                live.paused || live.feed.isError ? "live paused" : "live"
+              }
+            >
+              {live.paused
+                ? "Paused"
+                : live.feed.isError
+                  ? "Disconnected"
+                  : live.feed.isPending
+                    ? "Connecting"
+                    : "Live demo"}
+            </span>
+            <button className="outline" onClick={live.toggle}>
+              {live.paused ? "Reconnect" : "Pause live feed"}
+            </button>
+          </div>
+        </header>
+        {message && <p role="alert">{message}</p>}
+        <div className="flex between intro">
+          <div>
+            <h1>{mapOnly ? "Provider activity" : "Service requests"}</h1>
+            <p>New York City, NY · Eastern Time</p>
+          </div>
+          {role === "admin" && (
+            <button
+              className="solid"
+              disabled={!d?.total || result.isError || download.isPending}
+              title="Download all matching requests across pages"
+              onClick={() => download.mutate(params)}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.9"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              >
+                <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" />
+              </svg>
+              {download.isPending ? "Exporting…" : "Export CSV"}
+            </button>
+          )}
+        </div>
+        <div className="grid">
+          {(["", ...statuses] as const).map((key, i) => {
+            const count = key ? d?.counts[key] : total;
+            const pct = total && count ? Math.round((count * 100) / total) : 0;
+            return (
+              <button
+                key={key}
+                className="metric"
+                aria-pressed={!mapOnly && status === key}
+                onClick={() => {
+                  filter(key);
+                  go(1);
+                  navigate(false);
+                }}
+                style={
+                  {
+                    "--tone": [
+                      "white",
+                      "#b86a03",
+                      "#3565e3",
+                      "#0d966b",
+                      "#d44a66",
+                    ][i],
+                    "--tint": [
+                      "#ffffff20",
+                      "#fff2d8",
+                      "#e8efff",
+                      "#def7eb",
+                      "#fee8ed",
+                    ][i],
+                    "--pct": pct + "%",
+                  } as React.CSSProperties
+                }
+              >
+                <span className="flex">
+                  <span className="mark">{icons[i]}</span>
+                  {key || "All requests"}
+                </span>
+                <strong>{d ? count : "—"}</strong>
                 <small>
-                  {((100 * d.counts[s]) / total).toFixed(1)}% of all requests
+                  {key
+                    ? d
+                      ? pct + "% of all requests"
+                      : "Loading"
+                    : "New York City"}
                 </small>
+                {key ? (
+                  <span className="ring" />
+                ) : (
+                  <svg className="wave" width="130" height="120">
+                    {Array.from({ length: 17 }, (_, i) => (
+                      <ellipse
+                        key={i}
+                        cx="65"
+                        cy="60"
+                        rx={i * 3 + 9}
+                        ry={i * 4 + 10}
+                        stroke="#ffffff55"
+                        fill="none"
+                      />
+                    ))}
+                  </svg>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {download.isError && (
+          <p role="alert">
+            Could not download the file. Select Export CSV to retry.
+          </p>
+        )}
+        <div className={mapOnly ? "layout solo" : "layout"}>
+          <section className="panel" hidden={mapOnly}>
+            <div className="flex between pad">
+              <h2>Request queue</h2>
+              <span className="muted">{d?.total ?? "—"} results</span>
+            </div>
+            <div className="tools">
+              <div className="search">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                >
+                  <path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6" />
+                </svg>{" "}
+                <input
+                  type="search"
+                  aria-label="Search requests"
+                  placeholder="Search ID, customer or provider"
+                  value={q}
+                  onChange={(e) => {
+                    search(e.target.value);
+                    go(1);
+                  }}
+                />
+              </div>{" "}
+              <select
+                aria-label="Filter by status"
+                value={status}
+                onChange={(e) => {
+                  filter(e.target.value);
+                  go(1);
+                }}
+              >
+                <option value="">All statuses</option>
+                {statuses.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+              <button
+                className="outline"
+                onClick={() => {
+                  sort([
+                    {
+                      id: "created",
+                      desc: !(sorting[0].id === "created" && sorting[0].desc),
+                    },
+                  ]);
+                  go(1);
+                }}
+              >
+                {sorting[0].id !== "created"
+                  ? "Sort by date"
+                  : sorting[0].desc
+                    ? "Newest ↓"
+                    : "Oldest ↑"}
+              </button>
+            </div>
+            {result.isError ? (
+              <Retry run={() => result.refetch()} />
+            ) : !d ? (
+              <p className="p-5">Loading requests…</p>
+            ) : !d.total ? (
+              <p className="p-5">
+                No matching requests. Try another search or status.
+              </p>
+            ) : (
+              <>
+                <div className="overflow-x-auto" tabIndex={0}>
+                  <table>
+                    <thead>
+                      {table.getHeaderGroups().map((g) => (
+                        <tr key={g.id}>
+                          {g.headers.map((h) => (
+                            <th
+                              key={h.id}
+                              aria-sort={
+                                h.column.getIsSorted() === "desc"
+                                  ? "descending"
+                                  : h.column.getIsSorted()
+                                    ? "ascending"
+                                    : "none"
+                              }
+                            >
+                              <button
+                                onClick={h.column.getToggleSortingHandler()}
+                              >
+                                {String(h.column.columnDef.header)}{" "}
+                                {h.column.getIsSorted() === "desc"
+                                  ? "↓"
+                                  : h.column.getIsSorted()
+                                    ? "↑"
+                                    : "↕"}
+                              </button>
+                            </th>
+                          ))}
+                        </tr>
+                      ))}
+                    </thead>
+                    <tbody>
+                      {table.getRowModel().rows.map((r) => (
+                        <tr
+                          key={r.original.id}
+                          onClick={() => open(r.original.id)}
+                        >
+                          {r.getVisibleCells().map((c) => (
+                            <td key={c.id}>
+                              {flexRender(
+                                c.column.columnDef.cell,
+                                c.getContext(),
+                              )}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 p-4">
+                  <span className="mr-auto">
+                    {d.total} requests · Page {d.page} of {d.pages}
+                  </span>
+                  <button
+                    disabled={d.page === 1}
+                    onClick={() => go(d.page - 1)}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    disabled={d.page === d.pages}
+                    onClick={() => go(d.page + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
               </>
             )}
-          </div>
-        ))}
-      </div>
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px] items-start">
-        <section className="panel min-w-0">
-          <div className="p-5 flex gap-3 flex-wrap items-center">
-            <h2 className="mr-auto">Request list</h2>
-            <input
-              type="search"
-              aria-label="Search requests"
-              placeholder="Search ID, customer or provider"
-              value={q}
-              onChange={(e) => {
-                search(e.target.value);
-                go(1);
-              }}
-            />
-            <select
-              aria-label="Filter by status"
-              value={status}
-              onChange={(e) => {
-                filter(e.target.value);
-                go(1);
-              }}
-            >
-              <option value="">All statuses</option>
-              {statuses.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            {role === "admin" && (
-              <button
-                disabled={!d?.total || result.isError || download.isPending}
-                title="Download all matching requests across pages"
-                onClick={() => download.mutate(params)}
-              >
-                {download.isPending ? "Exporting…" : "Export CSV"}
-              </button>
-            )}
-          </div>
-          {download.isError && (
-            <p role="alert" className="px-5 pb-3">
-              Could not download the file. Select Export CSV to retry.
-            </p>
-          )}
-          {result.isError ? (
-            <Retry run={() => result.refetch()} />
-          ) : !d ? (
-            <p className="p-5">Loading requests…</p>
-          ) : !d.total ? (
-            <p className="p-5">
-              No matching requests. Try another search or status.
-            </p>
-          ) : (
-            <>
-              <div className="overflow-x-auto" tabIndex={0}>
-                <table>
-                  <thead>
-                    {table.getHeaderGroups().map((g) => (
-                      <tr key={g.id}>
-                        {g.headers.map((h) => (
-                          <th
-                            key={h.id}
-                            aria-sort={
-                              h.column.getIsSorted() === "desc"
-                                ? "descending"
-                                : h.column.getIsSorted()
-                                  ? "ascending"
-                                  : "none"
-                            }
-                          >
-                            <button
-                              onClick={h.column.getToggleSortingHandler()}
-                            >
-                              {String(h.column.columnDef.header)}{" "}
-                              {h.column.getIsSorted() === "desc"
-                                ? "↓"
-                                : h.column.getIsSorted()
-                                  ? "↑"
-                                  : "↕"}
-                            </button>
-                          </th>
-                        ))}
-                      </tr>
-                    ))}
-                  </thead>
-                  <tbody>
-                    {table.getRowModel().rows.map((r) => (
-                      <tr key={r.original.id}>
-                        {r.getVisibleCells().map((c) => (
-                          <td key={c.id}>
-                            {flexRender(
-                              c.column.columnDef.cell,
-                              c.getContext(),
-                            )}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 p-4">
-                <span className="mr-auto">
-                  {d.total} requests · Page {d.page} of {d.pages}
-                </span>
-                <button disabled={d.page === 1} onClick={() => go(d.page - 1)}>
-                  Previous
-                </button>
-                <button
-                  disabled={d.page === d.pages}
-                  onClick={() => go(d.page + 1)}
-                >
-                  Next
-                </button>
-              </div>
-            </>
-          )}
-        </section>
-        <Live />
-      </div>
-      {id && <Details role={role} id={id} close={() => open("")} />}
-    </main>
+          </section>
+          <Live live={live} />
+        </div>
+        {id && <Details role={role} id={id} close={() => open("")} />}
+      </main>
+    </div>
   );
 }
